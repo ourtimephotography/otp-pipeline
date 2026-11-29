@@ -155,6 +155,45 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--amber); out
 .field > label.check { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 0 }   /* beats .field > label (block) so the box sits beside the text */
 .check small { font-weight: 400; margin-top: 3px }
 
+/* date → photographer → time (11/28/2026: Whitley's one weekend a month, doctor's-office style) */
+.cal { border: 1px solid var(--line); border-radius: 10px; background: var(--card); padding: 14px 14px 10px; max-width: 440px }
+.cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px }
+.cal-head b { font: 400 21px/1.2 var(--font-display) }
+.cal-nav { font: inherit; font-size: 22px; line-height: 1; width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer }
+.cal-nav:hover:not(:disabled) { border-color: var(--amber) }
+.cal-nav:disabled { opacity: .35; cursor: default }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px }
+.cal-grid .dow { font-size: 12px; font-weight: 600; color: var(--ink-soft); text-align: center; padding: 2px 0 4px }
+.day { position: relative; aspect-ratio: 1; border: 1px solid transparent; border-radius: 8px; background: none; font: inherit; font-size: 15px; color: var(--ink); cursor: pointer; padding: 0 }
+.day:disabled { color: color-mix(in srgb, var(--ink-soft) 45%, transparent); cursor: default }
+.day:not(:disabled) { background: var(--paper) }
+.day:not(:disabled):hover { border-color: var(--amber) }
+.day[aria-pressed=true] { background: var(--amber); color: #1d1608; font-weight: 600 }
+.day .dots { position: absolute; left: 0; right: 0; bottom: 5px; display: flex; justify-content: center; gap: 3px }
+.day .dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--amber) }
+.day[aria-pressed=true] .dots i { background: #1d1608 }
+.cal-key { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: var(--ink-soft); margin: 10px 2px 2px }
+.cal-key span { display: inline-flex; align-items: center; gap: 6px }
+.cal-key i { width: 6px; height: 6px; border-radius: 50%; background: var(--amber); display: inline-block }
+.cal-note { font-size: 13.5px; color: var(--ink-soft); margin: 8px 2px 0 }
+.pick { margin-top: 18px }
+.pick > .q { display: block; font-weight: 600; font-size: 15.5px; margin-bottom: 6px }
+.pick > .sub { display: block; font-size: 14px; color: var(--ink-soft); margin: -3px 0 8px }
+.whos { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; max-width: 440px }
+.who { display: flex; align-items: center; gap: 13px; text-align: left; font: inherit; border: 1px solid var(--line); border-radius: 10px; background: var(--card); padding: 12px 14px; cursor: pointer; color: var(--ink) }
+.who img { width: 58px; height: 58px; border-radius: 50%; object-fit: cover; flex: none; background: var(--paper-2) }
+.who b { display: block; font: 400 20px/1.15 var(--font-display) }
+.who span { display: block; font-size: 13.5px; color: var(--ink-soft); margin-top: 3px }
+.who .who-t { margin: 0; color: var(--ink); font-size: inherit }
+.who:hover { border-color: var(--amber) }
+.who[aria-pressed=true] { border-color: var(--amber); background: var(--amber-wash); box-shadow: inset 0 0 0 1px var(--amber) }
+.times { display: flex; flex-wrap: wrap; gap: 8px }
+.time { font: inherit; font-size: 15px; padding: 9px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--ink); cursor: pointer; font-variant-numeric: tabular-nums }
+.time:hover { border-color: var(--amber) }
+.time[aria-pressed=true] { border-color: var(--amber); background: var(--amber-wash); box-shadow: inset 0 0 0 1px var(--amber) }
+.picked { margin-top: 14px; font-size: 15px; padding: 10px 14px; border-radius: 10px; background: var(--amber-wash); max-width: 440px }
+.field.bad .cal { border-color: var(--err) }
+
 [hidden] { display: none !important }
 .trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden }
 .send { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding-top: 8px; border-top: 1px solid var(--line); padding-top: 24px }
@@ -280,7 +319,19 @@ if (location.hostname === 'pay.ourtimephoto.com') {
             <div class="field" data-req="Pick how long you’d like."><span class="q">How long?</span><span class="sub">Most families and seniors book one hour.</span>
               <div class="chips"><label class="chip"><input type="radio" name="hours" value="1" checked><span>1 hour</span></label><label class="chip"><input type="radio" name="hours" value="1.5"><span>1½ hours</span></label><label class="chip"><input type="radio" name="hours" value="2"><span>2 hours</span></label></div>
             </div>
-            <div class="field" data-req="Please add a few dates or a season that work."><label for="dates">Preferred dates or season</label><span class="sub">We shoot on weekday evenings (after 5 PM) and weekends.</span><input id="dates" type="text" data-name="dates" maxlength="300" placeholder="Late September weekends, or any Sunday in October"></div>
+            <div class="field" id="f-when" data-req="Pick a date, a photographer and a start time."><span class="q">Pick a date</span><span class="sub">We shoot on weekday evenings (after 5 PM) and weekends.</span>
+              <div class="cal" id="cal">
+                <div class="cal-head"><button type="button" class="cal-nav" id="cal-prev" aria-label="Previous month">‹</button><b id="cal-month" aria-live="polite"></b><button type="button" class="cal-nav" id="cal-next" aria-label="Next month">›</button></div>
+                <div class="cal-grid" id="cal-grid"></div>
+                <p class="cal-key"><span><i></i><i></i> Both photographers open</span><span>Faded dates aren’t available</span></p>
+              </div>
+              <p class="cal-note" id="cal-note" hidden></p>
+              <div class="pick" id="pick-who" hidden><span class="q">Who would you like to photograph you?</span><span class="sub" id="who-sub"></span><div class="whos" id="whos"></div></div>
+              <div class="pick" id="pick-time" hidden><span class="q">Pick a start time</span><span class="sub" id="time-sub"></span><div class="times" id="times"></div></div>
+              <p class="picked" id="picked" hidden></p>
+              <input type="hidden" id="slotDate"><input type="hidden" id="slotWho"><input type="hidden" id="slotStart">
+            </div>
+            <div class="field"><label for="dates">Other dates or times that would also work <span class="opt">(optional)</span></label><input id="dates" type="text" data-name="dates" maxlength="200" placeholder="Any Sunday morning in January works too"></div>
             <div class="field" id="f-location" data-req="Pick a location, or “Not sure yet”."><span class="q">Pick a location</span><span class="sub">Every spot shows photos from our own sessions. Not sure? We’ll help you choose on the planning call.</span>
               <div class="locs" id="locs" role="radiogroup" aria-label="Location"></div>
               <p class="locs-foot">Want a closer look? See maps, parking and more photos on our <a id="locs-link" href="locations/?from=book">session locations</a> page, and choose your spot from there. Your answers here will be saved.</p>
@@ -344,7 +395,7 @@ if (location.hostname === 'pay.ourtimephoto.com') {
     corporate: {head: 'Book a corporate event', price: 'From $1,000', unit: 'up to 3 hours', note: 'Then $300 for each extra hour, including the rights to use the photos in your marketing. We’ll send a custom quote after our planning call.'}
   };
   var STEPS = {
-    session: ['We’ll email you within a day with a link to book a short planning call.', 'On the call we’ll pick your date, spot and timing, and talk outfits.', 'Then you’ll get your booking page to sign and pay the retainer, and you’re on the calendar.'],
+    session: ['We’ll email you within a day with a link to book a short planning call.', 'On the call we’ll confirm your date and time, pick your spot and talk outfits.', 'Then you’ll get your booking page to sign and pay the retainer, and you’re on the calendar.'],
     event: ['We’ll email you within a day to set up a short planning call.', 'On the call we’ll go over the schedule, the moments that matter and how many photographers you need.', 'Then you’ll get a quote and a booking page to sign and hold your date.']
   };
   var form = document.getElementById('f'), rest = document.getElementById('rest');
@@ -444,6 +495,7 @@ if (location.hostname === 'pay.ourtimephoto.com') {
   form.addEventListener('change', function (e) { if (e.target.name === 'location') { syncIdeas(); $('f-ideas').classList.remove('bad'); $('f-location').classList.remove('bad'); } });
   syncIdeas();
   function blank(f) {
+    if (f.id === 'f-when') return !(val('slotDate') && val('slotWho') && val('slotStart'));
     var radios = f.querySelectorAll('input[type=radio]');
     if (radios.length) return !f.querySelector('input[type=radio]:checked');
     var el = f.querySelector('input:not([type=checkbox]), select, textarea');
@@ -483,7 +535,7 @@ if (location.hostname === 'pay.ourtimephoto.com') {
       return;
     }
     var ev = kind === 'event' || kind === 'corporate';
-    var when = ev ? [niceDate(val('eventDate')), [niceTime(val('startTime')), niceTime(val('endTime'))].filter(Boolean).join(' to ')].filter(Boolean).join(', ') : val('dates');
+    var when = ev ? [niceDate(val('eventDate')), [niceTime(val('startTime')), niceTime(val('endTime'))].filter(Boolean).join(' to ')].filter(Boolean).join(', ') : slotText() + (val('dates') ? ' · Also works: ' + val('dates') : '');
     var data = {
       action: 'inquiry', session: kind, name: val('name'), email: val('email'), phone: val('phone'),
       who: kind === 'family' ? val('who-f') : kind === 'senior' ? val('who-s') : '',
@@ -495,6 +547,7 @@ if (location.hostname === 'pay.ourtimephoto.com') {
       guests: ev ? val('guests') : '', venue: ev ? val('venue') : '', usage: kind === 'corporate' ? val('usage') : '',
       hours: ev ? '' : radio('hours'), photographers: kind === 'event' ? radio('photographers') : '', estimate: estimateText(),
       returning: radio('returning'), source: val('source'), message: val('message'),
+      slotDate: ev ? '' : val('slotDate'), slotStart: ev ? '' : val('slotStart'), slotEnd: ev ? '' : addMin(val('slotStart'), lenMin()), photographer: ev ? '' : val('slotWho'),
       website: $('website').value, ms: Date.now() - loaded
     };
     var go = $('go'); go.disabled = true; go.textContent = 'Sending…';
@@ -518,6 +571,7 @@ if (location.hostname === 'pay.ourtimephoto.com') {
       .catch(function (err) {
         go.disabled = false; go.textContent = 'Send my inquiry';
         var m = String(err && err.message);
+        if (m === 'slot') { setSlot('slotStart', ''); loadAvail(true); $('f-when').classList.add('bad'); $('f-when').scrollIntoView({behavior: 'smooth', block: 'center'}); $('formerr').textContent = 'Sorry, that time was just taken. Please pick another time.'; return; }
         $('formerr').textContent = m === 'email' ? 'Please check your email address.' : m === 'busy' ? 'We’re getting a lot of inquiries right now. Please try again in a few minutes, or email info@ourtimephoto.com.' :
           'We couldn’t send your inquiry just now. Please try again in a minute, or email us at info@ourtimephoto.com.';
       });
@@ -599,6 +653,134 @@ if (location.hostname === 'pay.ourtimephoto.com') {
   form.addEventListener('input', weekdayCheck); form.addEventListener('change', weekdayCheck); weekdayCheck();
   form.addEventListener('change', renderEstimate);
   renderEstimate();
+
+  // ---------- date → photographer → time ----------
+  // Availability comes from Autopilot (?action=availability, refreshed every ~10 minutes from Whitley's calendar and
+  // the Projects database): Whitley's open weekends (all-day "OTP weekend" events on her calendar), and every session
+  // already booked or requested (date, start, end, photographer). Rules: weekday evenings 5–9 PM, weekends 8 AM–8 PM,
+  // each photographer's limits (RULES / the feed's rules: travel gap, sessions per day, week and weekend).
+  // If the feed can't be reached, every slot shows for Devin and we confirm on the planning call.
+  var AV = null, calMonth = null;
+  var HOURS = {wk: [17 * 60, 21 * 60], we: [8 * 60, 20 * 60]}, STEP = 30;
+  var BOOK_FROM = '2027-01-01', LEAD_DAYS = 2, AHEAD_MONTHS = 12;
+  var NAMES = {Devin: 'Devin', Whitley: 'Whitley'};
+  // headshots: the same SmugMug images as the website's About section (Website Assets, otp-devin.png / otp-whitley.png)
+  var FACES = {Devin: 'https://photos.smugmug.com/photos/i-jxp4Cvc/0/S/i-jxp4Cvc-S.png', Whitley: 'https://photos.smugmug.com/photos/i-b6dNJc7/0/S/i-b6dNJc7-S.png'};
+  function ymd(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function parseYmd(s) { var p = s.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
+  function toMin(t) { var p = t.split(':'); return +p[0] * 60 + +p[1]; }
+  function fromMin(m) { return ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + m % 60).slice(-2); }
+  function addMin(t, m) { return t ? fromMin(toMin(t) + m) : ''; }
+  function lenMin() { return Math.round(Number(radio('hours') || 1) * 60); }
+  function firstDay() { var d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + LEAD_DAYS); var b = parseYmd(BOOK_FROM); return d < b ? b : d; }
+  function lastDay() { var d = firstDay(); return new Date(d.getFullYear(), d.getMonth() + AHEAD_MONTHS + 1, 0); }
+  function blockOf(day) { var bs = (AV && AV.blocks) || []; for (var i = 0; i < bs.length; i++) if (bs[i].indexOf(day) >= 0) return bs[i]; return null; }
+  function busyFor(who, day) { return ((AV && AV.busy) || []).filter(function (b) { return b.d === day && (b.p === who || b.p === 'Both'); }); }
+  // open start times for one photographer on one day, for the chosen length
+  // each photographer's caps (Devin 11/28/2026); the feed's rules win so Autopilot's CFG.limits is the one place to change them
+  var RULES = {Devin: {gap: 120, weeknight: 1, workWeek: 2, weekendDay: 2, weekend: 3}, Whitley: {gap: 60, day: 3, weekend: 5}};
+  function rules(who) { return (AV && AV.rules && AV.rules[who]) || RULES[who]; }
+  function shift(day, n) { var d = parseYmd(day); d.setDate(d.getDate() + n); return ymd(d); }
+  function underCaps(who, day) {
+    var R = rules(who), dow = parseYmd(day).getDay();
+    var n = function (days) { return ((AV && AV.busy) || []).filter(function (b) { return days.indexOf(b.d) >= 0 && (b.p === who || b.p === 'Both'); }).length; };
+    if (who === 'Whitley') { var blk = blockOf(day); return !!blk && n(blk) < R.weekend && n([day]) < R.day; }
+    if (dow === 0 || dow === 6) { var sat = dow === 6 ? day : shift(day, -1); return n([day]) < R.weekendDay && n([sat, shift(sat, 1)]) < R.weekend; }
+    var mon = shift(day, 1 - dow);
+    return n([day]) < R.weeknight && n([0, 1, 2, 3, 4].map(function (i) { return shift(mon, i); })) < R.workWeek;
+  }
+  function slots(who, day) {
+    var d = parseYmd(day), dow = d.getDay(), win = dow === 0 || dow === 6 ? HOURS.we : HOURS.wk, len = lenMin(), gap = rules(who).gap || 60;
+    if (d < firstDay() || d > lastDay() || !underCaps(who, day)) return [];
+    var busy = busyFor(who, day), out = [];
+    for (var s = win[0]; s + len <= win[1]; s += STEP) {
+      var e = s + len;
+      if (!busy.some(function (b) { return s < toMin(b.e) + gap && e + gap > toMin(b.s); })) out.push(fromMin(s));
+    }
+    return out;
+  }
+  function whoOpen(day) { return ['Devin', 'Whitley'].filter(function (w) { return slots(w, day).length; }); }
+  function setSlot(id, v) { $(id).value = v; saveDraft(); }
+  function slotText() {
+    var d = val('slotDate'), s = val('slotStart'), w = val('slotWho'); if (!d || !s) return '';
+    return niceDate(d) + ', ' + niceTime(s) + ' to ' + niceTime(addMin(s, lenMin())) + (w ? ' with ' + w : '');
+  }
+  function drawCal() {
+    var f = firstDay(), l = lastDay();
+    if (!calMonth) { var sd = val('slotDate') ? parseYmd(val('slotDate')) : f; calMonth = new Date(sd.getFullYear(), sd.getMonth(), 1); }
+    $('cal-month').textContent = calMonth.toLocaleDateString('en-US', {month: 'long', year: 'numeric'});
+    $('cal-prev').disabled = calMonth <= new Date(f.getFullYear(), f.getMonth(), 1);
+    $('cal-next').disabled = calMonth >= new Date(l.getFullYear(), l.getMonth(), 1);
+    var html = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map(function (x) { return '<span class="dow" aria-hidden="true">' + x + '</span>'; }).join('');
+    for (var i = 0; i < calMonth.getDay(); i++) html += '<span></span>';
+    var days = new Date(calMonth.getFullYear(), calMonth.getMonth() + 1, 0).getDate(), pick = val('slotDate');
+    for (var dn = 1; dn <= days; dn++) {
+      var dd = new Date(calMonth.getFullYear(), calMonth.getMonth(), dn), key = ymd(dd), open = AV ? whoOpen(key) : [];
+      var label = dd.toLocaleDateString('en-US', {weekday: 'long', month: 'long', day: 'numeric'}) + (open.length ? (open.length > 1 ? ', both photographers open' : ', open') : ', not available');
+      html += '<button type="button" class="day" data-day="' + key + '"' + (open.length ? '' : ' disabled') + ' aria-pressed="' + (key === pick) + '" aria-label="' + label + '">' + dn +
+        (open.length > 1 ? '<span class="dots" aria-hidden="true"><i></i><i></i></span>' : '') + '</button>';
+    }
+    $('cal-grid').innerHTML = html;
+  }
+  function drawPicks() {
+    if (!AV) return;   // still loading: keep a restored pick until we know it's still open
+    var day = val('slotDate'), open = day ? whoOpen(day) : [];
+    if (day && !open.length) { setSlot('slotDate', ''); setSlot('slotWho', ''); setSlot('slotStart', ''); day = ''; }
+    if (val('slotWho') && open.indexOf(val('slotWho')) < 0) { setSlot('slotWho', ''); setSlot('slotStart', ''); }
+    if (day && open.length === 1 && !val('slotWho')) setSlot('slotWho', open[0]);
+    $('pick-who').hidden = !day;
+    if (day) {
+      $('who-sub').textContent = open.length > 1 ? 'This is Whitley’s weekend with us, so you can pick either of us.' : open[0] + ' has this day open.';
+      $('whos').innerHTML = open.map(function (w) {
+        return '<button type="button" class="who" data-who="' + w + '" aria-pressed="' + (val('slotWho') === w) + '"><img src="' + FACES[w] + '" alt="" width="58" height="58"><span class="who-t"><b>' + NAMES[w] + '</b></span></button>';
+      }).join('');
+    }
+    var who = val('slotWho'), times = day && who ? slots(who, day) : [];
+    if (val('slotStart') && times.indexOf(val('slotStart')) < 0) setSlot('slotStart', '');
+    $('pick-time').hidden = !(day && who);
+    if (day && who) {
+      var h = Number(radio('hours') || 1);
+      $('time-sub').textContent = 'Times that fit a ' + (h === 1.5 ? '1½' : h) + '-hour session. We’ll confirm it on our planning call.';
+      $('times').innerHTML = times.map(function (t) { return '<button type="button" class="time" data-time="' + t + '" aria-pressed="' + (val('slotStart') === t) + '">' + niceTime(t) + '</button>'; }).join('');
+    }
+    var txt = slotText();
+    $('picked').hidden = !txt; $('picked').textContent = txt ? 'Your pick: ' + txt : '';
+  }
+  function drawWhen() { drawCal(); drawPicks(); }
+  function loadAvail(fresh) {
+    var local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname), src = q.get('avail');
+    var url = local ? (src || 'test/avail-sample.json') : API + '?action=availability' + (fresh ? '&t=' + Date.now() : '');
+    var ctl = window.AbortController ? new AbortController() : null, timer = setTimeout(function () { if (ctl) ctl.abort(); }, 8000);
+    fetch(url, {credentials: 'omit', redirect: 'follow', cache: 'no-store', signal: ctl ? ctl.signal : undefined})
+      .then(function (r) { return r.json(); })
+      .then(function (d) { clearTimeout(timer); if (!d || !d.ok) throw new Error('feed'); AV = d; $('cal-note').hidden = true; drawWhen(); })
+      .catch(function () {
+        clearTimeout(timer); AV = {blocks: [], busy: []};
+        $('cal-note').hidden = false; $('cal-note').textContent = 'We couldn’t load the live calendar just now, so every evening and weekend shows as open. Pick what you’d like and we’ll confirm it on our planning call.';
+        drawWhen();
+      });
+  }
+  $('cal-prev').addEventListener('click', function () { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() - 1, 1); drawCal(); });
+  $('cal-next').addEventListener('click', function () { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + 1, 1); drawCal(); });
+  $('cal-grid').addEventListener('click', function (e) {
+    var b = e.target.closest('.day'); if (!b || b.disabled) return;
+    if (b.dataset.day !== val('slotDate')) { setSlot('slotDate', b.dataset.day); setSlot('slotWho', ''); setSlot('slotStart', ''); }
+    $('f-when').classList.remove('bad'); drawWhen();
+    var next = $('pick-who'); setTimeout(function () { next.scrollIntoView({behavior: 'smooth', block: 'nearest'}); }, 30);
+  });
+  $('whos').addEventListener('click', function (e) {
+    var b = e.target.closest('.who'); if (!b) return;
+    if (b.dataset.who !== val('slotWho')) { setSlot('slotWho', b.dataset.who); setSlot('slotStart', ''); }
+    drawPicks(); setTimeout(function () { $('pick-time').scrollIntoView({behavior: 'smooth', block: 'nearest'}); }, 30);
+  });
+  $('times').addEventListener('click', function (e) {
+    var b = e.target.closest('.time'); if (!b) return;
+    setSlot('slotStart', b.dataset.time); $('f-when').classList.remove('bad'); $('formerr').textContent = ''; drawPicks();
+  });
+  form.addEventListener('change', function (e) { if (e.target.name === 'hours' && AV) drawWhen(); });
+  Object.keys(FACES).forEach(function (w) { new Image().src = FACES[w]; });
+  drawWhen();
+  loadAvail(false);
 
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); }
   function cssEsc(s) { return String(s).replace(/["\\]/g, '\\$&'); }
