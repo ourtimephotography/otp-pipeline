@@ -319,7 +319,7 @@ if (location.hostname === 'pay.ourtimephoto.com') {
             <div class="field" data-req="Pick how long you’d like."><span class="q">How long?</span><span class="sub">Most families and seniors book one hour.</span>
               <div class="chips"><label class="chip"><input type="radio" name="hours" value="1" checked><span>1 hour</span></label><label class="chip"><input type="radio" name="hours" value="1.5"><span>1½ hours</span></label><label class="chip"><input type="radio" name="hours" value="2"><span>2 hours</span></label></div>
             </div>
-            <div class="field" id="f-when" data-req="Pick a date, a photographer and a start time."><span class="q">Pick a date</span><span class="sub">We shoot on weekday evenings (after 5 PM) and weekends.</span>
+            <div class="field" id="f-when" data-req="Pick a date, a photographer and a start time."><span class="q">Pick a date</span><span class="sub">We shoot on weekday evenings (after 5 PM) and weekends. January through March, weekends only.</span>
               <div class="cal" id="cal">
                 <div class="cal-head"><button type="button" class="cal-nav" id="cal-prev" aria-label="Previous month">‹</button><b id="cal-month" aria-live="polite"></b><button type="button" class="cal-nav" id="cal-next" aria-label="Next month">›</button></div>
                 <div class="cal-grid" id="cal-grid"></div>
@@ -331,7 +331,7 @@ if (location.hostname === 'pay.ourtimephoto.com') {
               <p class="picked" id="picked" hidden></p>
               <input type="hidden" id="slotDate"><input type="hidden" id="slotWho"><input type="hidden" id="slotStart">
             </div>
-            <div class="field"><label for="dates">Other dates or times that would also work <span class="opt">(optional)</span></label><input id="dates" type="text" data-name="dates" maxlength="200" placeholder="Any Sunday morning in January works too"></div>
+            <div class="field" id="f-dates" data-req="Please tell us a few dates or times that work."><label for="dates"><span id="dates-q">Other dates or times that would also work</span> <span class="opt" id="dates-opt">(optional)</span></label><input id="dates" type="text" data-name="dates" maxlength="200" placeholder="Any Sunday morning in January works too"></div>
             <div class="field" id="f-location" data-req="Pick a location, or “Not sure yet”."><span class="q">Pick a location</span><span class="sub">Every spot shows photos from our own sessions. Not sure? We’ll help you choose on the planning call.</span>
               <div class="locs" id="locs" role="radiogroup" aria-label="Location"></div>
               <p class="locs-foot">Want a closer look? See maps, parking and more photos on our <a id="locs-link" href="locations/?from=book">session locations</a> page, and choose your spot from there. Your answers here will be saved.</p>
@@ -495,7 +495,8 @@ if (location.hostname === 'pay.ourtimephoto.com') {
   form.addEventListener('change', function (e) { if (e.target.name === 'location') { syncIdeas(); $('f-ideas').classList.remove('bad'); $('f-location').classList.remove('bad'); } });
   syncIdeas();
   function blank(f) {
-    if (f.id === 'f-when') return !(val('slotDate') && val('slotWho') && val('slotStart'));
+    if (f.id === 'f-when') return !noDates && !(val('slotDate') && val('slotWho') && val('slotStart'));
+    if (f.id === 'f-dates') return noDates && !val('dates');   // required only when the calendar has nothing open
     var radios = f.querySelectorAll('input[type=radio]');
     if (radios.length) return !f.querySelector('input[type=radio]:checked');
     var el = f.querySelector('input:not([type=checkbox]), select, textarea');
@@ -535,7 +536,7 @@ if (location.hostname === 'pay.ourtimephoto.com') {
       return;
     }
     var ev = kind === 'event' || kind === 'corporate';
-    var when = ev ? [niceDate(val('eventDate')), [niceTime(val('startTime')), niceTime(val('endTime'))].filter(Boolean).join(' to ')].filter(Boolean).join(', ') : slotText() + (val('dates') ? ' · Also works: ' + val('dates') : '');
+    var when = ev ? [niceDate(val('eventDate')), [niceTime(val('startTime')), niceTime(val('endTime'))].filter(Boolean).join(' to ')].filter(Boolean).join(', ') : slotText() ? slotText() + (val('dates') ? ' · Also works: ' + val('dates') : '') : val('dates');
     var data = {
       action: 'inquiry', session: kind, name: val('name'), email: val('email'), phone: val('phone'),
       who: kind === 'family' ? val('who-f') : kind === 'senior' ? val('who-s') : '',
@@ -659,7 +660,8 @@ if (location.hostname === 'pay.ourtimephoto.com') {
   // the Projects database): Whitley's open weekends (all-day "OTP weekend" events on her calendar), and every session
   // already booked or requested (date, start, end, photographer). Rules: weekday evenings 5–9 PM, weekends 8 AM–8 PM,
   // each photographer's limits (RULES / the feed's rules: travel gap, sessions per day, week and weekend).
-  // If the feed can't be reached, every slot shows for Devin and we confirm on the planning call.
+  // Devin shows only on days he marked with an all-day "OTP Day" event (devinDays); January–March weekdays are closed.
+  // If the feed can't be reached, or nothing is open, the calendar hides and the dates box becomes required.
   var AV = null, calMonth = null;
   var HOURS = {wk: [17 * 60, 21 * 60], we: [8 * 60, 20 * 60]}, STEP = 30;
   var BOOK_FROM = '2027-01-01', LEAD_DAYS = 2, AHEAD_MONTHS = 12;
@@ -678,11 +680,15 @@ if (location.hostname === 'pay.ourtimephoto.com') {
   function busyFor(who, day) { return ((AV && AV.busy) || []).filter(function (b) { return b.d === day && (b.p === who || b.p === 'Both'); }); }
   // open start times for one photographer on one day, for the chosen length
   // each photographer's caps (Devin 11/28/2026); the feed's rules win so Autopilot's CFG.limits is the one place to change them
+  var WEEKEND_ONLY = [1, 2, 3];   // January–March: weekends only (Devin 11/28/2026); the feed's weekendOnlyMonths wins
+  var noDates = false;            // feed down, or nothing open in the next 12 months: ask for dates in the text box instead
   var RULES = {Devin: {gap: 120, weeknight: 1, workWeek: 2, weekendDay: 2, weekend: 3}, Whitley: {gap: 60, day: 3, weekend: 5}};
   function rules(who) { return (AV && AV.rules && AV.rules[who]) || RULES[who]; }
   function shift(day, n) { var d = parseYmd(day); d.setDate(d.getDate() + n); return ymd(d); }
   function underCaps(who, day) {
     var R = rules(who), dow = parseYmd(day).getDay();
+    if (dow !== 0 && dow !== 6 && ((AV && AV.weekendOnlyMonths) || WEEKEND_ONLY).indexOf(parseYmd(day).getMonth() + 1) >= 0) return false;
+    if (who === 'Devin' && ((AV && AV.devinDays) || []).indexOf(day) < 0) return false;   // only the days Devin marked "OTP Day" on his calendar
     var n = function (days) { return ((AV && AV.busy) || []).filter(function (b) { return days.indexOf(b.d) >= 0 && (b.p === who || b.p === 'Both'); }).length; };
     if (who === 'Whitley') { var blk = blockOf(day); return !!blk && n(blk) < R.weekend && n([day]) < R.day; }
     if (dow === 0 || dow === 6) { var sat = dow === 6 ? day : shift(day, -1); return n([day]) < R.weekendDay && n([sat, shift(sat, 1)]) < R.weekend; }
@@ -707,7 +713,8 @@ if (location.hostname === 'pay.ourtimephoto.com') {
   }
   function drawCal() {
     var f = firstDay(), l = lastDay();
-    if (!calMonth) { var sd = val('slotDate') ? parseYmd(val('slotDate')) : f; calMonth = new Date(sd.getFullYear(), sd.getMonth(), 1); }
+    if (!calMonth && AV) { var sd = val('slotDate') ? parseYmd(val('slotDate')) : firstOpen() || f; calMonth = new Date(sd.getFullYear(), sd.getMonth(), 1); }
+    if (!calMonth) calMonth = new Date(f.getFullYear(), f.getMonth(), 1);
     $('cal-month').textContent = calMonth.toLocaleDateString('en-US', {month: 'long', year: 'numeric'});
     $('cal-prev').disabled = calMonth <= new Date(f.getFullYear(), f.getMonth(), 1);
     $('cal-next').disabled = calMonth >= new Date(l.getFullYear(), l.getMonth(), 1);
@@ -746,6 +753,17 @@ if (location.hostname === 'pay.ourtimephoto.com') {
     var txt = slotText();
     $('picked').hidden = !txt; $('picked').textContent = txt ? 'Your pick: ' + txt : '';
   }
+  function firstOpen() { for (var d = firstDay(), l = lastDay(); d <= l; d.setDate(d.getDate() + 1)) if (whoOpen(ymd(d)).length) return new Date(d); return null; }
+  function setNoDates(on, msg) {
+    noDates = on;
+    if (on) { $('slotDate').value = ''; $('slotWho').value = ''; $('slotStart').value = ''; }
+    ['cal', 'pick-who', 'pick-time', 'picked'].forEach(function (id) { if (on) $(id).hidden = true; });
+    if (!on) $('cal').hidden = false;
+    $('f-when').querySelector('.q').textContent = on ? 'When would you like to shoot?' : 'Pick a date';
+    $('cal-note').hidden = !on; $('cal-note').textContent = msg || '';
+    $('dates-q').textContent = on ? 'What dates or times work for you?' : 'Other dates or times that would also work';
+    $('dates-opt').hidden = on; $('f-when').classList.remove('bad');
+  }
   function drawWhen() { drawCal(); drawPicks(); }
   function loadAvail(fresh) {
     var local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname), src = q.get('avail');
@@ -753,10 +771,15 @@ if (location.hostname === 'pay.ourtimephoto.com') {
     var ctl = window.AbortController ? new AbortController() : null, timer = setTimeout(function () { if (ctl) ctl.abort(); }, 8000);
     fetch(url, {credentials: 'omit', redirect: 'follow', cache: 'no-store', signal: ctl ? ctl.signal : undefined})
       .then(function (r) { return r.json(); })
-      .then(function (d) { clearTimeout(timer); if (!d || !d.ok) throw new Error('feed'); AV = d; $('cal-note').hidden = true; drawWhen(); })
+      .then(function (d) {
+        clearTimeout(timer); if (!d || !d.ok) throw new Error('feed'); AV = d; calMonth = null;
+        var any = firstOpen();
+        setNoDates(!any, 'Our calendar for the coming months isn’t open yet. Tell us a few dates or times that work below, and we’ll confirm on our planning call.');
+        drawWhen();
+      })
       .catch(function () {
-        clearTimeout(timer); AV = {blocks: [], busy: []};
-        $('cal-note').hidden = false; $('cal-note').textContent = 'We couldn’t load the live calendar just now, so every evening and weekend shows as open. Pick what you’d like and we’ll confirm it on our planning call.';
+        clearTimeout(timer); AV = {blocks: [], busy: [], devinDays: []};
+        setNoDates(true, 'We couldn’t load our calendar just now. Tell us a few dates or times that work below, and we’ll confirm on our planning call.');
         drawWhen();
       });
   }
