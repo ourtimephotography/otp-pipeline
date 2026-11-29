@@ -661,6 +661,7 @@ if (location.hostname === 'pay.ourtimephoto.com') {
   // already booked or requested (date, start, end, photographer). Rules: weekday evenings 5–9 PM, weekends 8 AM–8 PM,
   // each photographer's limits (RULES / the feed's rules: travel gap, sessions per day, week and weekend).
   // Devin shows only on days he marked with an all-day "OTP Day" event (devinDays); January–March weekdays are closed.
+  // busy entries with x: 1 are Devin's own busy times (Our Time + dlw calendars, free/busy only): blocked with blockGap around them.
   // If the feed can't be reached, or nothing is open, the calendar hides and the dates box becomes required.
   var AV = null, calMonth = null;
   var HOURS = {wk: [17 * 60, 21 * 60], we: [8 * 60, 20 * 60]}, STEP = 30;
@@ -682,26 +683,26 @@ if (location.hostname === 'pay.ourtimephoto.com') {
   // each photographer's caps (Devin 11/28/2026); the feed's rules win so Autopilot's CFG.limits is the one place to change them
   var WEEKEND_ONLY = [1, 2, 3];   // January–March: weekends only (Devin 11/28/2026); the feed's weekendOnlyMonths wins
   var noDates = false;            // feed down, or nothing open in the next 12 months: ask for dates in the text box instead
-  var RULES = {Devin: {gap: 120, weeknight: 1, workWeek: 2, weekendDay: 2, weekend: 3}, Whitley: {gap: 60, day: 3, weekend: 5}};
+  var RULES = {Devin: {gap: 120, blockGap: 60, weeknight: 1, workWeek: 2, weekendDay: 2, weekend: 3}, Whitley: {gap: 60, day: 3, weekend: 5}};
   function rules(who) { return (AV && AV.rules && AV.rules[who]) || RULES[who]; }
   function shift(day, n) { var d = parseYmd(day); d.setDate(d.getDate() + n); return ymd(d); }
   function underCaps(who, day) {
     var R = rules(who), dow = parseYmd(day).getDay();
     if (dow !== 0 && dow !== 6 && ((AV && AV.weekendOnlyMonths) || WEEKEND_ONLY).indexOf(parseYmd(day).getMonth() + 1) >= 0) return false;
     if (who === 'Devin' && ((AV && AV.devinDays) || []).indexOf(day) < 0) return false;   // only the days Devin marked "OTP Day" on his calendar
-    var n = function (days) { return ((AV && AV.busy) || []).filter(function (b) { return days.indexOf(b.d) >= 0 && (b.p === who || b.p === 'Both'); }).length; };
+    var n = function (days) { return ((AV && AV.busy) || []).filter(function (b) { return !b.x && days.indexOf(b.d) >= 0 && (b.p === who || b.p === 'Both'); }).length; };   // x = a personal busy time: blocks hours, isn't a session
     if (who === 'Whitley') { var blk = blockOf(day); return !!blk && n(blk) < R.weekend && n([day]) < R.day; }
     if (dow === 0 || dow === 6) { var sat = dow === 6 ? day : shift(day, -1); return n([day]) < R.weekendDay && n([sat, shift(sat, 1)]) < R.weekend; }
     var mon = shift(day, 1 - dow);
     return n([day]) < R.weeknight && n([0, 1, 2, 3, 4].map(function (i) { return shift(mon, i); })) < R.workWeek;
   }
   function slots(who, day) {
-    var d = parseYmd(day), dow = d.getDay(), win = dow === 0 || dow === 6 ? HOURS.we : HOURS.wk, len = lenMin(), gap = rules(who).gap || 60;
+    var d = parseYmd(day), dow = d.getDay(), win = dow === 0 || dow === 6 ? HOURS.we : HOURS.wk, len = lenMin(), R = rules(who);
     if (d < firstDay() || d > lastDay() || !underCaps(who, day)) return [];
     var busy = busyFor(who, day), out = [];
     for (var s = win[0]; s + len <= win[1]; s += STEP) {
       var e = s + len;
-      if (!busy.some(function (b) { return s < toMin(b.e) + gap && e + gap > toMin(b.s); })) out.push(fromMin(s));
+      if (!busy.some(function (b) { var gap = b.x ? (R.blockGap || 60) : (R.gap || 60); return s < toMin(b.e) + gap && e + gap > toMin(b.s); })) out.push(fromMin(s));
     }
     return out;
   }
